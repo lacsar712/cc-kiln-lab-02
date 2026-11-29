@@ -79,5 +79,39 @@ def 改状态(编号: str, 状态: str) -> dict:
         conn.close()
 
 
-def 停用(编号: str) -> dict:
-    return 改状态(编号, "停用")
+def 停用(编号: str, 原因: str = "") -> dict:
+    原因 = str(原因 or "").strip()
+    conn = 连接()
+    try:
+        # 写事务立即加锁：与装载写口争同一坯批行时由 SQLite 串行裁决，杜绝双席双成
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM 坯批 WHERE 编号=?", (编号,)).fetchone()
+        if not row:
+            raise ValueError("坯批不存在")
+        if row["状态"] == "停用":
+            # 幂等：重复停用只补原因，不另写归档
+            conn.execute(
+                "UPDATE 坯批 SET 停用原因=? WHERE 编号=?",
+                (原因 or row["停用原因"], 编号),
+            )
+            conn.commit()
+            return 详情(编号) or {}
+        if row["状态"] != "待装":
+            raise ValueError(f"仅待装坯批可停用，当前状态：{row['状态']}")
+        现 = datetime.now().isoformat(timespec="seconds")
+        conn.execute(
+            "UPDATE 坯批 SET 状态=?, 停用原因=? WHERE 编号=?",
+            ("停用", 原因, 编号),
+        )
+        # 停用影只进操作痕归档，不沉旁路匣、不建入窑批
+        conn.execute(
+            "INSERT INTO 操作痕(动作,对象,详情,发生于) VALUES (?,?,?,?)",
+            ("停用坯批", 编号, 原因 or "未注明停用原因", 现),
+        )
+        conn.commit()
+        return 详情(编号) or {}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

@@ -50,3 +50,18 @@ def 造峰值不足() -> dict:
         return {"结果": "未拦住", "错误": None}
     except ValueError as exc:
         return {"结果": "已拦住", "错误": str(exc)}
+
+
+def 装停用拒装() -> dict:
+    """夹具意图：建档即停用坯批（坑键写主表+停用影归档），装载必须被停用闸联拒。"""
+    data = _读("入窑样例_停用拒装.json")
+    if not 坯批服.详情(data["坯批编号"]):
+        坯批服.新建(data["坯批"])
+    if not 工艺服.详情(data["工艺编号"]):
+        工艺服.新建(data["工艺"])
+    坯批服.停用(data["坯批编号"], data["停用原因"])
+    try:
+        入窑服.装载(data["装载"])
+        return {"结果": "未拦住", "错误": None}
+    except ValueError as exc:
+        return {"结果": "已拦住", "错误": str(exc)}

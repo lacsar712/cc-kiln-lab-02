@@ -41,19 +41,50 @@ async function boot() {
     el("label", {}, ["釉系", el("input", { id: "釉系", value: "青瓷" })]),
     el("label", {}, ["泥料", el("input", { id: "泥料", value: "高岭泥" })]),
     el("label", {}, ["件数", el("input", { id: "件数", type: "number", value: "10" })]),
+    el("label", {}, ["停用原因", el("input", { id: "停用原因", placeholder: "停用时必填的中文坑键" })]),
     el("label", {}, ["备注", el("input", { id: "备注" })]),
   ]);
+  const 详情卡 = el("div", { className: "card", id: "详情卡" }, [
+    el("p", { className: "hint", text: "点选任一行查看坯批详情（含停用原因）" }),
+  ]);
   const box = el("div");
+  function 渲染详情(r) {
+    详情卡.innerHTML = "";
+    详情卡.append(
+      el("h3", { text: `坯批详情 · ${r.编号}` }),
+      table(["字段", "值"], [
+        ["编号", r.编号],
+        ["釉系", r.釉系],
+        ["泥料", r.泥料],
+        ["件数", String(r.件数)],
+        ["状态", chip(r.状态)],
+        ["停用原因", r.停用原因 || "—"],
+        ["备注", r.备注 || "—"],
+      ]),
+    );
+  }
   async function reload() {
     const rows = await api("/api/坯批");
     box.innerHTML = "";
-    box.append(table(["编号", "釉系", "泥料", "件数", "状态", "操作"], rows.map((r) => [
-      r.编号, r.釉系, r.泥料, String(r.件数), chip(r.状态),
-      el("button", { className: "btn", text: "停用", onclick: async () => {
-        try { await api(`/api/坯批/${r.编号}/停用`, { method: "POST", body: "{}" }); msg.className="okmsg"; msg.textContent="已停用"; reload(); }
-        catch(e){ msg.className="err"; msg.textContent=e.message; }
-      }})
-    ])));
+    // 停用行照常列出名册，不做行隐藏；停用原因单列可读
+    const t = table(["编号", "釉系", "泥料", "件数", "状态", "停用原因", "操作"], rows.map((r) => [
+      r.编号, r.釉系, r.泥料, String(r.件数), chip(r.状态), r.停用原因 || "—",
+      el("button", { className: "btn", text: "停用", onclick: async (ev) => {
+        ev.stopPropagation();
+        try {
+          await api(`/api/坯批/${r.编号}/停用`, {
+            method: "POST",
+            body: JSON.stringify({ 原因: document.getElementById("停用原因").value }),
+          });
+          msg.className = "okmsg"; msg.textContent = `坯批 ${r.编号} 已停用`; reload();
+        } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+      }}),
+    ]));
+    t.querySelectorAll("tbody tr").forEach((tr, i) => {
+      tr.style.cursor = "pointer";
+      tr.addEventListener("click", () => 渲染详情(rows[i]));
+    });
+    box.append(t);
   }
   const btn = el("button", { className: "btn primary", text: "新建坯批", onclick: async () => {
     try {
@@ -68,7 +99,7 @@ async function boot() {
     } catch(e){ msg.className="err"; msg.textContent=e.message; }
   }});
   app.innerHTML = "";
-  app.append(el("h2", { text: "坯批名册" }), form, btn, msg, box);
+  app.append(el("h2", { text: "坯批名册" }), form, btn, msg, 详情卡, box);
   await reload();
 }
 boot().catch((e) => { document.getElementById("app").textContent = e.message; });

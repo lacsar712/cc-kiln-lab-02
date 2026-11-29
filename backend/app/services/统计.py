@@ -15,6 +15,7 @@ def 水位() -> dict:
         旁路 = _c("SELECT COUNT(*) FROM 旁路匣 WHERE 状态='待处置'")
         已出 = _c("SELECT COUNT(*) FROM 出窑检")
         待装 = _c("SELECT COUNT(*) FROM 坯批 WHERE 状态='待装'")
+        停用 = _c("SELECT COUNT(*) FROM 坯批 WHERE 状态='停用'")
         启用工艺 = _c("SELECT COUNT(*) FROM 工艺曲线 WHERE 状态='启用'")
         窑位行 = conn.execute(
             "SELECT 窑位, COUNT(*) AS 数 FROM 入窑批 "
@@ -22,12 +23,14 @@ def 水位() -> dict:
         ).fetchall()
         return {
             "待装坯批": 待装,
+            "停用坯批": 停用,
             "在窑批": 在窑,
             "旁路待处置": 旁路,
             "已出窑检": 已出,
             "启用工艺": 启用工艺,
             "窑位占用": [dict(r) for r in 窑位行],
-            "齐套灯": "绿" if 旁路 == 0 else "琥珀",
+            # A 轨单轨：停用坑键只在坯批主表，不并入正式入窑读集；有停用或旁路即不得给绿
+            "齐套灯": "绿" if (旁路 == 0 and 停用 == 0) else "琥珀",
         }
     finally:
         conn.close()

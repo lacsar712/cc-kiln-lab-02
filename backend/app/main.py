@@ -179,8 +179,9 @@ def api_坯批停用(bid: str):
     err = _护()
     if err:
         return err
+    data = request.get_json(silent=True) or {}
     try:
-        return jsonify(坯批服.停用(bid))
+        return jsonify(坯批服.停用(bid, str(data.get("原因") or data.get("停用原因") or "")))
     except ValueError as exc:
         return jsonify({"错误": str(exc)}), 400
 
@@ -343,6 +344,14 @@ def api_夹具峰值():
     if err:
         return err
     return jsonify(夹具服.造峰值不足())
+
+
+@app.post("/api/夹具/停用拒装")
+def api_夹具停用拒装():
+    err = _护()
+    if err:
+        return err
+    return jsonify(夹具服.装停用拒装())
 
 
 

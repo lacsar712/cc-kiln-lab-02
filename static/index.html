@@ -42,6 +42,7 @@ async function boot() {
   app.append(
     el("section", { className: "grid" }, [
       el("div", { className: "card" }, [el("h3", { text: "待装坯批" }), el("div", { className: "v", text: String(水位.待装坯批) })]),
+      el("div", { className: "card" }, [el("h3", { text: "停用坯批" }), el("div", { className: "v" }, [chip(水位.停用坯批 > 0 ? "停用" : "零停用")]), el("p", { className: "hint", text: `停用 ${水位.停用坯批} 批，停用坑键不进正式入窑读集` })]),
       el("div", { className: "card" }, [el("h3", { text: "在窑批" }), el("div", { className: "v", text: String(水位.在窑批) })]),
       el("div", { className: "card" }, [el("h3", { text: "旁路待处置" }), el("div", { className: "v", text: String(水位.旁路待处置) })]),
       el("div", { className: "card" }, [el("h3", { text: "已出窑检" }), el("div", { className: "v", text: String(水位.已出窑检) })]),

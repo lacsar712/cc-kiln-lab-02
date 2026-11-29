@@ -12,7 +12,7 @@ from pathlib import Path
 
 def 连接() -> sqlite3.Connection:
     数据目录.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(库路径)
+    conn = sqlite3.connect(库路径, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS 坯批 (
   泥料 TEXT NOT NULL,
   件数 INTEGER NOT NULL,
   状态 TEXT NOT NULL,
+  停用原因 TEXT NOT NULL DEFAULT '',
   备注 TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS 工艺曲线 (
@@ -97,6 +98,10 @@ def 初始化库() -> None:
     conn = 连接()
     try:
         conn.executescript(SCHEMA)
+        # 轻量迁移：旧库坯批表补停用原因坑键
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(坯批)").fetchall()}
+        if "停用原因" not in cols:
+            conn.execute("ALTER TABLE 坯批 ADD COLUMN 停用原因 TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()

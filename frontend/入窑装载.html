@@ -36,8 +36,16 @@ async function boot() {
   await ensureAuth();
   const app = document.getElementById("app");
   const msg = el("p");
-  const [坯批, 工艺] = await Promise.all([api("/api/坯批?状态=待装"), api("/api/工艺")]);
-  const 坯选 = el("select", { id: "坯批编号" }, 坯批.map((r)=>el("option",{value:r.编号, text:`${r.编号} ${r.釉系}`})));
+  const [坯批, 工艺, 水位0] = await Promise.all([
+    api("/api/坯批"), api("/api/工艺"), api("/api/水位"),
+  ]);
+  function 坯选选项(r) {
+    let 后缀 = "";
+    if (r.状态 === "停用") 后缀 = `（已停用：${r.停用原因 || "未注明停用原因"}）`;
+    else if (r.状态 !== "待装") 后缀 = `（${r.状态}）`;
+    return el("option", { value: r.编号, text: `${r.编号} ${r.釉系}${后缀}` });
+  }
+  const 坯选 = el("select", { id: "坯批编号" }, 坯批.map(坯选选项));
   const 工选 = el("select", { id: "工艺编号" }, 工艺.filter(r=>r.状态==="启用").map((r)=>el("option",{value:r.编号, text:`${r.编号} ${r.名称}`})));
   const form = el("div", { className: "form" }, [
     el("label", {}, ["入窑编号", el("input", { id: "编号" })]),
@@ -47,8 +55,25 @@ async function boot() {
     el("label", {}, ["实测峰值", el("input", { id: "实测峰值", type: "number", value: "1240" })]),
   ]);
   const box = el("div");
+  const 停用卡 = el("div", { className: "card" });
+  function 渲染停用卡(水位) {
+    停用卡.innerHTML = "";
+    const n = Number(水位.停用坯批 || 0);
+    停用卡.append(
+      el("h3", { text: "停用坯批（联拒入窑）" }),
+      el("div", { className: "v", text: String(n) }),
+      el("p", { className: "hint", text: n > 0 ? "存在停用坯批：齐套灯转琥珀，装载写口联查在用态并拒停用" : "当前无停用坯批" }),
+    );
+  }
+  渲染停用卡(水位0);
   async function reload() {
-    const rows = await api("/api/入窑");
+    const [rows, 全坯, 水位] = await Promise.all([
+      api("/api/入窑"), api("/api/坯批"), api("/api/水位"),
+    ]);
+    渲染停用卡(水位);
+    // 下拉读全量坯批：停用项保留并标注中文停用原因，选中强装时由写口回拒并显示拒因
+    坯选.innerHTML = "";
+    全坯.forEach((r) => 坯选.appendChild(坯选选项(r)));
     box.innerHTML="";
     box.append(table(["编号","坯批","工艺","窑位","峰值","状态","装载于","操作"], rows.map((r)=>[
       r.编号, r.坯批编号, r.工艺编号, r.窑位, String(r.实测峰值), chip(r.状态), r.装载于,
@@ -68,6 +93,12 @@ async function boot() {
       msg.className = r.结果==="已拦住" ? "okmsg" : "err";
       msg.textContent = `${r.结果}: ${r.错误||""}`;
     }}),
+    el("button", { className: "btn", text: "夹具·停用拒装", onclick: async ()=>{
+      const r = await api("/api/夹具/停用拒装",{method:"POST",body:"{}"});
+      msg.className = r.结果==="已拦住" ? "okmsg" : "err";
+      msg.textContent = `${r.结果}: ${r.错误||""}`;
+      reload();
+    }}),
   ]);
   app.innerHTML="";
   app.append(el("h2",{text:"入窑装载"}), form,
@@ -79,7 +110,7 @@ async function boot() {
         })});
         msg.className="okmsg"; msg.textContent="装载成功"; reload();
       }catch(e){ msg.className="err"; msg.textContent=e.message; }
-    }}), tools, msg, box);
+    }}), tools, 停用卡, msg, box);
   await reload();
 }
 boot().catch((e)=>{document.getElementById("app").textContent=e.message;});
